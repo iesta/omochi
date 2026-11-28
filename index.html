@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>omochi — les marchés, en noir et violet</title>
+<meta name="description" content="Suivi de BTC, ETH, SOL et LTC, façon Omarchy : prix, variation, sparkline 7 jours. Données CoinGecko, sans clé, installable.">
+<meta name="application-name" content="omochi">
+<meta name="theme-color" content="#00040C">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="omochi">
+<link rel="canonical" href="https://iesta.github.io/omochi/">
+
+<!-- Open Graph / Twitter -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="omochi">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://iesta.github.io/omochi/">
+<meta property="og:title" content="omochi — les marchés, en noir et violet">
+<meta property="og:description" content="BTC, ETH, SOL et LTC : prix, variation 24 h et sparkline 7 jours. Données CoinGecko, sans clé, installable.">
+<meta property="og:image" content="https://iesta.github.io/omochi/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="omochi, les marchés en noir et violet">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="omochi — les marchés, en noir et violet">
+<meta name="twitter:description" content="BTC, ETH, SOL et LTC : prix, variation 24 h et sparkline 7 jours. Données CoinGecko, sans clé, installable.">
+<meta name="twitter:image" content="https://iesta.github.io/omochi/og.png">
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>html{background:#00040C}</style>
+<script>
+  /* thème et taille appliqués avant le premier rendu */
+  try{
+    var t = JSON.parse(localStorage.getItem('omochi.theme') || 'null');
+    var bgs = {
+      'aether':'#00040C', 'lumon':'#16242D', 'black-sand':'#14181E',
+      'tokyorain':'#0C0B0D', 'forest':'#1A2125', 'dusk':'#0E1720',
+      'dawn':'#FBFDFF', 'paper':'#F6F1E7', 'mint':'#F1F5F2'
+    };
+    if (t && /^[a-z0-9-]+$/.test(t)) {
+      document.documentElement.dataset.theme = t;
+      if (bgs[t]) {
+        document.documentElement.style.backgroundColor = bgs[t];
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', bgs[t]);
+      }
+    }
+    var f = JSON.parse(localStorage.getItem('omochi.fs') || 'null');
+    if (f === 'm' || f === 'l' || f === 'xl') document.documentElement.dataset.fs = f;
+  }catch(e){}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@200;300;400;500&family=Space+Grotesk:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splash-in">
+    <div class="splash-mark">omochi<span>°</span></div>
+    <div class="splash-rule"><i></i></div>
+  </div>
+</div>
+
+<div class="app" id="app">
+
+  <header class="bar">
+    <div class="loc brand">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="loc-name">omochi</span>
+    </div>
+    <div class="bar-r">
+      <span class="clock" id="clock">--:--</span>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Affichage : thème et taille du texte">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="unit" id="curBtn" type="button" aria-label="Changer de devise">€</button>
+      <button class="icon-btn" id="refreshBtn" type="button" aria-label="Actualiser">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" hidden>
+    <span id="noticeText">Hors ligne</span>
+    <button type="button" id="noticeBtn">Réessayer</button>
+  </div>
+
+  <main id="main">
+    <section class="hero" id="hero" aria-live="polite"></section>
+    <section class="block" id="coins"></section>
+    <section class="block" id="details"></section>
+    <footer class="foot">
+      <span class="foot-mark"><i aria-hidden="true"></i>OMOCHI</span>
+      <span id="footMeta">—</span>
+    </footer>
+  </main>
+
+  <div class="install" id="install" role="region" aria-label="Installer l'application" hidden>
+    <span class="install-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 19h16"/></svg>
+    </span>
+    <span class="install-txt">
+      <b>Installer omochi</b>
+      <span id="installHint">Plein écran, comme une app</span>
+    </span>
+    <button class="install-go" id="installGo" type="button">Installer</button>
+    <button class="install-x" type="button" data-close-install aria-label="Fermer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+</div>
+
+<div class="sheet flat" id="themeSheet" aria-hidden="true">
+  <div class="sheet-bg" data-close-theme></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="themeTitle">Affichage</h2>
+      <button class="icon-btn" type="button" data-close-theme aria-label="Fermer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <ul class="themes" id="themeList"></ul>
+    <div class="fs-row">
+      <span class="fs-lbl">Taille</span>
+      <div class="seg" id="fsSeg" role="group" aria-label="Taille du texte">
+        <button type="button" data-fs-id="m" aria-label="Taille normale"><span class="a1">A</span></button>
+        <button type="button" data-fs-id="l" aria-label="Grande taille"><span class="a2">A</span></button>
+        <button type="button" data-fs-id="xl" aria-label="Très grande taille"><span class="a3">A</span></button>
+      </div>
+    </div>
+    <p class="sheet-note">Palettes Omarchy · mémorisé sur cet appareil</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
