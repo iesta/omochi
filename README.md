@@ -1,6 +1,6 @@
 # omochi
 
-Suivi de BTC, ETH, SOL et LTC — mobile vertical, mêmes thèmes que ometeo.
+Suivi de BTC, ETH, BNB, SOL et LTC — mobile vertical, mêmes thèmes que ometeo.
 
 - zéro dépendance, trois fichiers (`index.html`, `styles.css`, `app.js`)
 - données [CoinGecko](https://www.coingecko.com/en/api) (aucune clé, CORS ouvert)
@@ -10,9 +10,9 @@ Suivi de BTC, ETH, SOL et LTC — mobile vertical, mêmes thèmes que ometeo.
 
 ## Captures
 
-| BTC — Aether | ETH — Paper | SOL — Mint |
+| BTC — Aether | ETH — Paper | BNB — Mint |
 |:--:|:--:|:--:|
-| <img src="shots/btc.webp" width="230" alt="BTC en euros, thème Aether"> | <img src="shots/eth.webp" width="230" alt="ETH en euros, thème Paper"> | <img src="shots/sol.webp" width="230" alt="SOL en euros, thème Mint"> |
+| <img src="shots/btc.webp" width="230" alt="BTC en euros, thème Aether"> | <img src="shots/eth.webp" width="230" alt="ETH en euros, thème Paper"> | <img src="shots/bnb.webp" width="230" alt="BNB en euros, thème Mint"> |
 
 ## Thèmes
 
@@ -37,7 +37,7 @@ fonds, hausse/baisse) est dérivé en `color-mix()`.
 
 ## Données
 
-`/coins/markets` de CoinGecko, en une requête pour les quatre marchés :
+`/coins/markets` de CoinGecko, en une requête pour les cinq marchés :
 prix, variation 24 h et 7 j, haut/bas 24 h, volume, capitalisation et
 sparkline 7 jours. L'API publique est limitée en débit : l'app rafraîchit
 toutes les 60 s et sert le dernier relevé en cache si l'appel échoue.

@@ -1,7 +1,7 @@
 /* omochi — BTC, ETH, SOL, LTC. CoinGecko, zéro dépendance */
 
 const API = 'https://api.coingecko.com/api/v3/coins/markets';
-const IDS = ['bitcoin', 'ethereum', 'solana', 'litecoin'];
+const IDS = ['bitcoin', 'ethereum', 'binancecoin', 'solana', 'litecoin'];
 const SIGN = { eur: '€', usd: '$' };
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -175,7 +175,7 @@ function paintHero() {
   hero.innerHTML = `
     <div class="hero-top">
       <div>
-        <div class="date">${c.symbol} · ${c.name}</div>
+        <div class="date">${c.name.toUpperCase() === c.symbol.toUpperCase() ? c.symbol : `${c.symbol} · ${c.name}`}</div>
         <div class="temp"><span class="num">${fmtPrice(c.current_price)}</span><span class="deg">${sym()}</span></div>
         <div class="cond">
           <span class="chg ${trend(chg)}">${chg >= 0 ? '▲' : '▼'} ${fmtPct(chg)}</span>
@@ -239,7 +239,7 @@ function paintCoins() {
   });
 
   coinsEl.innerHTML = `
-    <div class="sec-head"><h3>4 marchés</h3><span class="rule"></span><span class="tag">24 H</span></div>
+    <div class="sec-head"><h3>${state.data.length} marchés</h3><span class="rule"></span><span class="tag">24 H</span></div>
     <div class="coins">${rows.join('')}</div>`;
 }
 
