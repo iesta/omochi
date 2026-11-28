@@ -4,7 +4,7 @@ Suivi de BTC, ETH, BNB, SOL et LTC — mobile vertical, mêmes thèmes que omete
 
 - zéro dépendance, trois fichiers (`index.html`, `styles.css`, `app.js`)
 - données [CoinGecko](https://www.coingecko.com/en/api) (aucune clé, CORS ouvert)
-- prix, variation 24 h, sparkline 7 jours, volume, capitalisation
+- prix, variation 24 h, graphe avec 9 périodes, volume, capitalisation
 - bascule € / $, rafraîchissement chaque minute, cache local hors ligne
 - PWA installable : manifeste, icônes maskables, métadonnées Open Graph
 
@@ -34,6 +34,15 @@ texte). Les deux choix sont gardés dans `localStorage` (`omochi.theme`,
 
 Chaque thème ne définit qu'une poignée de couleurs ; le reste (filets, halos,
 fonds, hausse/baisse) est dérivé en `color-mix()`.
+
+## Graphe
+
+Le libellé au centre du graphe fait défiler les périodes : **1 H · 4 H · 12 H ·
+24 H · 3 J · 7 J · 1 M · 3 M · 1 A**. Les quatre premières viennent d'une même
+série de 5 minutes (24 h), les autres de séries horaires ou journalières selon
+l'échelle ; chaque échelle n'est chargée qu'à la demande, puis gardée en
+mémoire. La variation affichée en haut à droite du graphe suit la période
+sélectionnée, celle sous le prix reste la variation 24 h.
 
 ## Données
 

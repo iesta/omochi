@@ -25,6 +25,7 @@ const fsSeg      = $('#fsSeg');
 const state = {
   cur: read('cur') || 'eur',
   sel: read('sel') || 'bitcoin',
+  period: read('period') || '7d',
   theme: read('theme') || 'aether',
   fs: read('fs') || 'm',
   data: null,
@@ -71,6 +72,28 @@ function fmtCompact(v) {
 
 const sym = () => SIGN[state.cur];
 const trend = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+
+/* ── périodes du graphe ───────────────────────────────────── */
+
+const PERIODS = [
+  { id: '1h',  label: '1 H',  bucket: 1,   ms: 3600e3 },
+  { id: '4h',  label: '4 H',  bucket: 1,   ms: 4 * 3600e3 },
+  { id: '12h', label: '12 H', bucket: 1,   ms: 12 * 3600e3 },
+  { id: '24h', label: '24 H', bucket: 1,   ms: 24 * 3600e3 },
+  { id: '3d',  label: '3 J',  bucket: 7,   ms: 3 * 86400e3 },
+  { id: '7d',  label: '7 J',  bucket: 7,   ms: 7 * 86400e3 },
+  { id: '1m',  label: '1 M',  bucket: 30,  ms: 30 * 86400e3 },
+  { id: '3m',  label: '3 M',  bucket: 90,  ms: 90 * 86400e3 },
+  { id: '1y',  label: '1 A',  bucket: 365, ms: 365 * 86400e3 }
+];
+
+const period = () => PERIODS.find((p) => p.id === state.period) || PERIODS[5];
+
+const chartCache = new Map();   /* "coin:devise:bucket" -> [{t, p}] */
+const chartLoading = new Set();
+const chartFailed = new Set();
+
+const chartKey = () => `${state.sel}:${state.cur}`;
 
 /* ── réseau ───────────────────────────────────────────────── */
 
@@ -168,9 +191,9 @@ function paintHero() {
   if (!c) return;
 
   const chg = c.price_change_percentage_24h_in_currency ?? c.price_change_percentage_24h;
-  const chg7 = c.price_change_percentage_7d_in_currency;
-  const spark = c.sparkline_in_7d?.price || [];
-  const up = (chg7 ?? 0) >= 0;
+  const per = period();
+  const pts = series();
+  const up = (pts.length > 1 ? pts[pts.length - 1] - pts[0] : 0) >= 0;
 
   hero.innerHTML = `
     <div class="hero-top">
@@ -182,25 +205,80 @@ function paintHero() {
           <span class="feels"><span class="sep">·</span>24 h</span>
         </div>
       </div>
-      <div class="spark-badge ${up ? 'up' : 'down'}">${sparkBadge(spark, up)}</div>
+      <div class="spark-badge ${up ? 'up' : 'down'}">${sparkBadge(pts, up)}</div>
     </div>
-    ${spark.length > 2 ? `
-    <div class="spark ${up ? 'up' : 'down'}">${sparkLine(spark)}</div>
+    ${pts.length > 2 ? `
+    <div class="spark ${up ? 'up' : 'down'}">${sparkLine(pts)}</div>
     <div class="spark-axis">
-      <span>${fmtPrice(Math.min(...spark))} ${sym()}</span>
-      <span class="lbl">7 jours</span>
-      <span>${fmtPrice(Math.max(...spark))} ${sym()}</span>
-    </div>` : ''}
+      <span>${fmtPrice(Math.min(...pts))} ${sym()}</span>
+      <button class="lbl" type="button" data-period aria-label="Changer la période du graphe">${per.label}</button>
+      <span>${fmtPrice(Math.max(...pts))} ${sym()}</span>
+    </div>` : `
+    <div class="spark-empty">
+      ${chartFailed.has(`${chartKey()}:${per.bucket}`)
+        ? '<span class="spark-fail">Série indisponible</span>'
+        : '<div class="sk" style="height:100%"></div>'}
+      <button class="lbl" type="button" data-period aria-label="Changer la période du graphe">${per.label}</button>
+    </div>`}
     <div class="hero-foot">
       <div class="hf"><span>BAS 24H</span><b>${fmtPrice(c.low_24h)}<small>${sym()}</small></b></div>
       <div class="hf"><span>HAUT 24H</span><b>${fmtPrice(c.high_24h)}<small>${sym()}</small></b></div>
       <div class="hf"><span>VOLUME</span><b>${fmtCompact(c.total_volume)}<small>${sym()}</small></b></div>
       <div class="hf"><span>CAP.</span><b>${fmtCompact(c.market_cap)}<small>${sym()}</small></b></div>
     </div>`;
+
+  warmCharts();
 }
 
+/* points de la période affichée */
+function series() {
+  const per = period();
+  const all = chartCache.get(`${chartKey()}:${per.bucket}`) || [];
+  if (all.length < 2) return [];
+  const end = all[all.length - 1].t;
+  const from = end - per.ms;
+  const out = all.filter((p) => p.t >= from);
+  return out.length > 1 ? out.map((p) => p.p) : [];
+}
+
+async function ensureChart(bucket) {
+  const key = `${chartKey()}:${bucket}`;
+  if (chartCache.has(key) || chartLoading.has(key)) return;
+  chartFailed.delete(key);
+  chartLoading.add(key);
+  try {
+    const r = await fetch(
+      `https://api.coingecko.com/api/v3/coins/${state.sel}/market_chart?vs_currency=${state.cur}&days=${bucket}`,
+      { cache: 'no-store' }
+    );
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const pts = (j.prices || []).map(([t, p]) => ({ t, p }));
+    if (pts.length > 1) chartCache.set(key, pts);
+  } catch (e) {
+    chartFailed.add(key);
+  }
+  chartLoading.delete(key);
+  if (!chartLoading.size && state.data) paintHero();
+}
+
+/* une seule série à la fois : l'API publique est limitée en débit */
+function warmCharts() {
+  ensureChart(period().bucket);
+}
+
+/* clic sur le libellé : période suivante */
+hero.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-period]')) return;
+  const i = PERIODS.findIndex((p) => p.id === state.period);
+  state.period = PERIODS[(i + 1) % PERIODS.length].id;
+  write('period', state.period);
+  paintHero();
+  if (navigator.vibrate) navigator.vibrate(6);
+});
+
 function sparkBadge(spark, up) {
-  if (!spark.length) return '';
+  if (!spark || spark.length < 2) return '';
   const first = spark[0];
   const last = spark[spark.length - 1];
   const pct = first ? ((last - first) / first) * 100 : 0;

@@ -682,9 +682,36 @@ main::-webkit-scrollbar{ display:none; }
   font-variant-numeric:tabular-nums;
 }
 .spark-axis .lbl{
-  color:var(--faint);
-  letter-spacing:.18em;
+  padding:3px 8px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  color:var(--fg-2);
+  font-size:calc(8.5px * var(--fs));
+  line-height:1.1;
+  letter-spacing:.16em;
   text-transform:uppercase;
+  transition:color .2s, border-color .2s;
+}
+.spark-axis .lbl:hover,
+.spark-axis .lbl:active{
+  color:var(--accent-2);
+  border-color:color-mix(in srgb, var(--accent-2) 50%, transparent);
+}
+
+.spark-empty{
+  position:relative;
+  margin:18px 0 0;
+  height:calc(64px * var(--fs));
+  display:grid;
+  place-items:center;
+}
+.spark-empty .sk{ position:absolute; inset:0; }
+.spark-empty .lbl{ position:relative; background:var(--bg); }
+.spark-fail{
+  font-size:calc(8.5px * var(--fs));
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--faint);
 }
 
 /* liste des marchés */

@@ -1,4 +1,4 @@
-const V = 'omochi-v2';
+const V = 'omochi-v3';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
