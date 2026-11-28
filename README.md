@@ -38,11 +38,20 @@ fonds, hausse/baisse) est dérivé en `color-mix()`.
 ## Graphe
 
 Le libellé au centre du graphe fait défiler les périodes : **1 H · 4 H · 12 H ·
-24 H · 3 J · 7 J · 1 M · 3 M · 1 A**. Les quatre premières viennent d'une même
-série de 5 minutes (24 h), les autres de séries horaires ou journalières selon
-l'échelle ; chaque échelle n'est chargée qu'à la demande, puis gardée en
-mémoire. La variation affichée en haut à droite du graphe suit la période
-sélectionnée, celle sous le prix reste la variation 24 h.
+24 H · 3 J · 7 J · 1 M · 3 M · 1 A**.
+
+Les sources sont choisies pour ménager l'API publique :
+
+| période | source |
+|---|---|
+| 12 H, 24 H, 3 J, 7 J | la série horaire de 7 jours déjà incluse dans la réponse des prix — **aucune requête** |
+| 1 H, 4 H | une série de 5 minutes (`market_chart?days=1`), demandée une fois puis gardée |
+| 1 M, 3 M, 1 A | `market_chart` sur 30 / 90 / 365 jours, à la demande |
+
+Une seule requête de graphe par affichage ; en cas de refus (429) la période
+affiche « Série indisponible » pendant une minute avant de réessayer. La
+variation en haut à droite du graphe suit la période sélectionnée, celle sous
+le prix reste la variation 24 h.
 
 ## Données
 
@@ -50,6 +59,12 @@ sélectionnée, celle sous le prix reste la variation 24 h.
 prix, variation 24 h et 7 j, haut/bas 24 h, volume, capitalisation et
 sparkline 7 jours. L'API publique est limitée en débit : l'app rafraîchit
 toutes les 60 s et sert le dernier relevé en cache si l'appel échoue.
+
+## Mise à jour
+
+Le service worker rafraîchit **toujours le code depuis le réseau** (`app.js`,
+`styles.css`, HTML) et ne garde le cache que hors ligne : un rechargement suffit
+à prendre la dernière version, sans attendre un aller-retour de cache.
 
 ## Hébergement local
 

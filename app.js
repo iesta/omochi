@@ -75,23 +75,26 @@ const trend = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 
 /* ── périodes du graphe ───────────────────────────────────── */
 
+/* src : 'w' = série 7 j déjà fournie avec les prix (aucune requête)
+         nombre = série à demander à l'API une fois, puis gardée */
+
 const PERIODS = [
-  { id: '1h',  label: '1 H',  bucket: 1,   ms: 3600e3 },
-  { id: '4h',  label: '4 H',  bucket: 1,   ms: 4 * 3600e3 },
-  { id: '12h', label: '12 H', bucket: 1,   ms: 12 * 3600e3 },
-  { id: '24h', label: '24 H', bucket: 1,   ms: 24 * 3600e3 },
-  { id: '3d',  label: '3 J',  bucket: 7,   ms: 3 * 86400e3 },
-  { id: '7d',  label: '7 J',  bucket: 7,   ms: 7 * 86400e3 },
-  { id: '1m',  label: '1 M',  bucket: 30,  ms: 30 * 86400e3 },
-  { id: '3m',  label: '3 M',  bucket: 90,  ms: 90 * 86400e3 },
-  { id: '1y',  label: '1 A',  bucket: 365, ms: 365 * 86400e3 }
+  { id: '1h',  label: '1 H',  src: 1,   ms: 3600e3 },
+  { id: '4h',  label: '4 H',  src: 1,   ms: 4 * 3600e3 },
+  { id: '12h', label: '12 H', src: 1,   ms: 12 * 3600e3 },
+  { id: '24h', label: '24 H', src: 1,   ms: 24 * 3600e3 },
+  { id: '3d',  label: '3 J',  src: 'w', ms: 3 * 86400e3 },
+  { id: '7d',  label: '7 J',  src: 'w', ms: 7 * 86400e3 },
+  { id: '1m',  label: '1 M',  src: 30,  ms: 30 * 86400e3 },
+  { id: '3m',  label: '3 M',  src: 90,  ms: 90 * 86400e3 },
+  { id: '1y',  label: '1 A',  src: 365, ms: 365 * 86400e3 }
 ];
 
 const period = () => PERIODS.find((p) => p.id === state.period) || PERIODS[5];
 
 const chartCache = new Map();   /* "coin:devise:bucket" -> [{t, p}] */
 const chartLoading = new Set();
-const chartFailed = new Set();
+const chartFailed = new Map();   /* clé -> horodatage, pause de 60 s */
 
 const chartKey = () => `${state.sel}:${state.cur}`;
 
@@ -191,9 +194,6 @@ function paintHero() {
   if (!c) return;
 
   const chg = c.price_change_percentage_24h_in_currency ?? c.price_change_percentage_24h;
-  const per = period();
-  const pts = series();
-  const up = (pts.length > 1 ? pts[pts.length - 1] - pts[0] : 0) >= 0;
 
   hero.innerHTML = `
     <div class="hero-top">
@@ -205,21 +205,16 @@ function paintHero() {
           <span class="feels"><span class="sep">·</span>24 h</span>
         </div>
       </div>
-      <div class="spark-badge ${up ? 'up' : 'down'}">${sparkBadge(pts, up)}</div>
+      <div class="spark-badge"></div>
     </div>
-    ${pts.length > 2 ? `
-    <div class="spark ${up ? 'up' : 'down'}">${sparkLine(pts)}</div>
-    <div class="spark-axis">
-      <span>${fmtPrice(Math.min(...pts))} ${sym()}</span>
-      <button class="lbl" type="button" data-period aria-label="Changer la période du graphe">${per.label}</button>
-      <span>${fmtPrice(Math.max(...pts))} ${sym()}</span>
-    </div>` : `
-    <div class="spark-empty">
-      ${chartFailed.has(`${chartKey()}:${per.bucket}`)
-        ? '<span class="spark-fail">Série indisponible</span>'
-        : '<div class="sk" style="height:100%"></div>'}
-      <button class="lbl" type="button" data-period aria-label="Changer la période du graphe">${per.label}</button>
-    </div>`}
+    <div class="chart">
+      <div class="spark" data-spark></div>
+      <div class="spark-axis">
+        <span data-min>—</span>
+        <button class="lbl" type="button" data-period aria-label="Changer la période du graphe">${period().label}</button>
+        <span data-max>—</span>
+      </div>
+    </div>
     <div class="hero-foot">
       <div class="hf"><span>BAS 24H</span><b>${fmtPrice(c.low_24h)}<small>${sym()}</small></b></div>
       <div class="hf"><span>HAUT 24H</span><b>${fmtPrice(c.high_24h)}<small>${sym()}</small></b></div>
@@ -227,13 +222,73 @@ function paintHero() {
       <div class="hf"><span>CAP.</span><b>${fmtCompact(c.market_cap)}<small>${sym()}</small></b></div>
     </div>`;
 
+  paintChart();
+}
+
+/* le graphe seul : le bouton de période n'est jamais recréé, un tap ne se perd pas */
+function paintChart() {
+  const box = hero.querySelector('.chart');
+  if (!box) return;
+
+  const per = period();
+  const sparkEl = box.querySelector('[data-spark]');
+  const badge = hero.querySelector('.spark-badge');
+  const lbl = box.querySelector('[data-period]');
+  const mn = box.querySelector('[data-min]');
+  const mx = box.querySelector('[data-max]');
+
+  if (lbl) lbl.textContent = per.label;
+
+  const pts = series();
+  const up = (pts.length > 1 ? pts[pts.length - 1] - pts[0] : 0) >= 0;
+
+  if (badge) {
+    badge.className = 'spark-badge ' + (up ? 'up' : 'down');
+    badge.innerHTML = sparkBadge(pts, up);
+  }
+
+  if (pts.length > 2) {
+    sparkEl.className = 'spark ' + (up ? 'up' : 'down');
+    sparkEl.innerHTML = sparkLine(pts);
+    if (mn) mn.textContent = `${fmtPrice(Math.min(...pts))} ${sym()}`;
+    if (mx) mx.textContent = `${fmtPrice(Math.max(...pts))} ${sym()}`;
+  } else {
+    sparkEl.className = 'spark-empty';
+    sparkEl.innerHTML = failedRecently(per)
+      ? '<span class="spark-fail">Série indisponible</span>'
+      : '<div class="sk" style="height:100%"></div>';
+    if (mn) mn.textContent = '—';
+    if (mx) mx.textContent = '—';
+  }
+
   warmCharts();
+}
+
+/* série 7 jours livrée avec les prix : gratuite et toujours là */
+function builtinSeries() {
+  const c = coin(state.sel);
+  const arr = c?.sparkline_in_7d?.price || [];
+  if (arr.length < 2) return [];
+  const end = Date.now();
+  const step = 3600e3;
+  return arr.map((p, i) => ({ t: end - (arr.length - 1 - i) * step, p }));
+}
+
+/* données d'une période : série demandée si on l'a, sinon la série 7 j */
+function sourcePoints(per) {
+  if (per.src !== 'w') {
+    const cached = chartCache.get(`${chartKey()}:${per.src}`);
+    if (cached && cached.length > 1) return cached;
+  }
+  /* les périodes d'un demi-jour et plus tiennent dans la série horaire */
+  if (per.src === 'w' || per.ms >= 12 * 3600e3) return builtinSeries();
+  return [];
 }
 
 /* points de la période affichée */
 function series() {
   const per = period();
-  const all = chartCache.get(`${chartKey()}:${per.bucket}`) || [];
+  const all = sourcePoints(per);
   if (all.length < 2) return [];
   const end = all[all.length - 1].t;
   const from = end - per.ms;
@@ -241,30 +296,41 @@ function series() {
   return out.length > 1 ? out.map((p) => p.p) : [];
 }
 
+const failedRecently = (per) => {
+  const ts = chartFailed.get(`${chartKey()}:${per.src}`);
+  return !!ts && Date.now() - ts < 60000;
+};
+
 async function ensureChart(bucket) {
   const key = `${chartKey()}:${bucket}`;
   if (chartCache.has(key) || chartLoading.has(key)) return;
-  chartFailed.delete(key);
+  if (failedRecently({ src: bucket })) return;
+
   chartLoading.add(key);
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 8000);
   try {
     const r = await fetch(
       `https://api.coingecko.com/api/v3/coins/${state.sel}/market_chart?vs_currency=${state.cur}&days=${bucket}`,
-      { cache: 'no-store' }
+      { cache: 'no-store', signal: stop.signal }
     );
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const pts = (j.prices || []).map(([t, p]) => ({ t, p }));
     if (pts.length > 1) chartCache.set(key, pts);
   } catch (e) {
-    chartFailed.add(key);
+    chartFailed.set(key, Date.now());
+  } finally {
+    clearTimeout(timer);
   }
   chartLoading.delete(key);
-  if (!chartLoading.size && state.data) paintHero();
+  if (!chartLoading.size && state.data) paintChart();
 }
 
-/* une seule série à la fois : l'API publique est limitée en débit */
+/* une seule requête à la fois, et seulement si la série n'est pas déjà là */
 function warmCharts() {
-  ensureChart(period().bucket);
+  const per = period();
+  if (per.src !== 'w') ensureChart(per.src);
 }
 
 /* clic sur le libellé : période suivante */
@@ -273,8 +339,8 @@ hero.addEventListener('click', (e) => {
   const i = PERIODS.findIndex((p) => p.id === state.period);
   state.period = PERIODS[(i + 1) % PERIODS.length].id;
   write('period', state.period);
-  paintHero();
-  if (navigator.vibrate) navigator.vibrate(6);
+  paintChart();
+  try { if (navigator.vibrate) navigator.vibrate(6); } catch (e) {}
 });
 
 function sparkBadge(spark, up) {
