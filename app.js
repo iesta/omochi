@@ -255,7 +255,7 @@ function paintChart() {
   } else {
     sparkEl.className = 'spark-empty';
     sparkEl.innerHTML = failedRecently(per)
-      ? '<span class="spark-fail">Série indisponible</span>'
+      ? '<span class="spark-fail">Série indisponible<em>nouvel essai dans une minute</em></span>'
       : '<div class="sk" style="height:100%"></div>';
     if (mn) mn.textContent = '—';
     if (mx) mx.textContent = '—';
@@ -280,8 +280,10 @@ function sourcePoints(per) {
     const cached = chartCache.get(`${chartKey()}:${per.src}`);
     if (cached && cached.length > 1) return cached;
   }
-  /* les périodes d'un demi-jour et plus tiennent dans la série horaire */
-  if (per.src === 'w' || per.ms >= 12 * 3600e3) return builtinSeries();
+  /* la série 7 j ne remplace que les fenêtres qu'elle couvre vraiment (12 h → 7 j) ;
+     1 M et au-delà exigent leur propre série, sinon on afficherait une courbe fausse */
+  const covered = per.ms >= 6 * 3600e3 && per.ms <= 7 * 86400e3;
+  if (per.src === 'w' || covered) return builtinSeries();
   return [];
 }
 
